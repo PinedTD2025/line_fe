@@ -13,6 +13,21 @@ Each entry must:
 
 ## [Unreleased]
 
+### Added
+
+**Phase 2 — Comment form (AI work complete 2026-05-22; awaiting USER phone smoke).** Implements BRD §4.2, Architecture §5.1 + §6 + §7.1 + §7.2.
+
+- Models + migration `0005_stores_and_comments` create `stores`, `user_store_map`, `comments` tables (FK on `store_id`, composite index on `(store_id, submission_date, shift)` for the eventual read APIs).
+- `app/domain/shift.py` — `derive_shift_and_date(now_utc)` in `Asia/Bangkok` covering morning (05:00–15:00), afternoon (15:00–next-day-03:00), and the afternoon-spillover edge case (00:00–02:59 → previous Bangkok calendar day).
+- `app/domain/store_resolver.py` — `resolve_store(db, line_user_id, store_id_param)` with the §7.2 priority: explicit `storeId` → `user_store_map` → raise `StoreNotResolved` (mapped to 409).
+- `GET /api/v1/me` — resolved per-request context for the LIFF UI on mount: `{line_user_id, store: {code, name}, submission_date, shift}`.
+- `POST /api/v1/comments` — write-only free-text comment endpoint, 1–2000 chars, optional `shift_override` (`morning` | `afternoon`), persists `store_id`/`submission_date`/`shift`/`shift_overridden`/`line_user_id`.
+- `app/scripts/seed_pilot.py` — idempotent script creating `Store(code='ST001', name='Pilot Store 1')` and an optional `UserStoreMap` row for a real LINE userId.
+- `frontend/src/pages/CommentPage.tsx` — full form replacing the Phase 0 stub: `/me` on mount, store + shift header with auto / morning / afternoon override radios, textarea + char counter (0/2000), submit gate (disabled when empty / over limit / in-flight), success state with "Submit another" affordance, error state with Diagnostics pane.
+- 30 new backend tests across `test_shift.py`, `test_store_resolver.py`, `test_me.py`, `test_comments.py` — total backend suite now 60 cases, all green.
+- 3 new frontend tests in `commentPage.test.tsx` — total frontend suite now 8 cases, all green.
+- Local curl smoke verified end-to-end: `/me` → 200 + correct resolved context; `/comments` → 201 + row persisted.
+
 ### Docs
 - **Expand Architecture §4.3** with a full per-hop sequence diagram for the LIFF-authenticated acknowledgement flow. Documents all 5 network round-trips (tap → LINE platform → ngrok → Vite/SPA → LIFFBootstrap → LIFF SDK init → React Router navigate → AckPage useEffect → POST → LINE `/oauth2/v2.1/verify` → DB insert → response → `liff.closeWindow()`), and pairs each hop with a "failure mode if misconfigured" row so the table doubles as a debugging guide. Also retains the simpler §4.3.a server-to-server diagram. Closes the documentation gap exposed during Phase 1.5 smoke (channel-id mismatch, missing `openid` scope, stale Endpoint URL, `liff.state` not restored, SQLite lock).
 

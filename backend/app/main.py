@@ -15,7 +15,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.v1.acknowledgements import router as acknowledgements_router
+from app.api.v1.comments import router as comments_router
 from app.api.v1.health import router as health_router
+from app.api.v1.me import router as me_router
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.core.security import startup_security_checks
@@ -87,6 +89,8 @@ def create_app() -> FastAPI:
 
     app.include_router(health_router)
     app.include_router(acknowledgements_router, prefix="/api/v1")
+    app.include_router(me_router, prefix="/api/v1")
+    app.include_router(comments_router, prefix="/api/v1")
     return app
 
 

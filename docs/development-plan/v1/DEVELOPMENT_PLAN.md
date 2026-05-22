@@ -151,6 +151,15 @@ Days are working days, sequential. Some prep work for the next phase can overlap
 - LINE in-app browser quirks on Android (file picker, viewport). Comment form is simple enough to surface most of them early — that's the point.
 - Confirm timezone behavior on actual devices (some Android builds report odd locale).
 
+**Status (AI work complete 2026-05-22; awaiting USER phone smoke):** 60 backend + 8 frontend tests green; local `curl` smoke confirms `/me` → 200 with resolved store/shift/date and `/comments` → 201 with row persisted (`line_user_id`, `store_id=1 ST001`, `submission_date=2026-05-22`, `shift=morning`, `shift_overridden=False`).
+
+**Phase 2 retro (lessons for Phase 3):**
+- **Domain logic separated from routers.** `app/domain/shift.py` and `app/domain/store_resolver.py` are pure functions with their own unit tests. Phase 3's `session_rules.py` (count vs. minimum check) should follow the same pattern.
+- **`?storeId=` query param + `user_store_map` fallback both work.** Phase 3 inherits the same `resolve_store` dep — no extra code needed.
+- **Shift derivation handles afternoon-spillover-into-next-day correctly.** Tested at 12 boundary points across 05:00, 15:00, 03:00; one calendar edge case kicks the `submission_date` to the previous Bangkok day (00:00–02:59).
+- **CommentPage as a template for UploadPage.** Same shape — `useRef` once-fire guard, useSearchParams for URL params, LIFF token via `safeGetIDToken`, "Acknowledged"-style success state, Diagnostics pane on error. Phase 3 should lift this directly.
+- **Open items still carried into Phase 3:** Block 5.2 (Phase 1) — flex-message-team handover of `FLEX_MESSAGE_ACK.md`; Block 7.2 (Phase 2) — real phone smoke of `/comment` form.
+
 ---
 
 ## Phase 3 — Image upload *(5–6 days)*
