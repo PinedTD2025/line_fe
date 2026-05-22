@@ -1,7 +1,7 @@
 # Phase 2 — Comment Form: Action-Level Task Breakdown
 
 **Version:** 1.0
-**Status:** Active
+**Status:** Closed-out 2026-05-22 — phone smoke passed; clear to start Phase 3
 **Date:** 2026-05-22
 **Parent:** [`docs/development-plan/v1/DEVELOPMENT_PLAN.md`](DEVELOPMENT_PLAN.md) (Phase 2 §)
 **Goal:** Ship the simplest LIFF page end-to-end — a free-text comment tied to store/date/shift — so the LIFF + store-resolution + shift-derivation + DB pipeline is proven before Phase 3's heavier image-upload work.
@@ -100,7 +100,7 @@ Lift the AckPage pattern (LIFF init via LIFFBootstrap → form with diagnostics 
 | # | Task | Owner | Status | Notes |
 |---|---|---|---|---|
 | 7.1 | Local `curl` smoke: `GET /api/v1/me?devUserId=…` + `POST /api/v1/comments?devUserId=…` both return 200/201 with correct store/shift | AI | DONE | |
-| 7.2 | Real phone smoke: open `https://liff.line.me/<LIFF_ID>/comment?storeId=ST001` in LINE, submit a comment, verify row in DB | USER | TODO | |
+| 7.2 | Real phone smoke: open `https://liff.line.me/<LIFF_ID>/comment?storeId=ST001` in LINE, submit a comment, verify row in DB | USER | DONE | Confirmed 2026-05-22. |
 
 ---
 
@@ -111,7 +111,7 @@ Lift the AckPage pattern (LIFF init via LIFFBootstrap → form with diagnostics 
 | 8.1 | All tests green (`pytest`, `vitest`) | USER + AI | DONE | 60 backend + 8 frontend tests green. |
 | 8.2 | Update `DEVELOPMENT_PLAN.md` Phase 2 with retro | AI | DONE | |
 | 8.3 | CHANGELOG entry | AI | DONE | |
-| 8.4 | Sign-off → "Phase 2 done; clear to start Phase 3 (image upload)" | USER | TODO | |
+| 8.4 | Sign-off → "Phase 2 done; clear to start Phase 3 (image upload)" | USER | DONE | Confirmed 2026-05-22. |
 
 ---
 

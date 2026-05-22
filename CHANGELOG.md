@@ -15,7 +15,7 @@ Each entry must:
 
 ### Added
 
-**Phase 2 — Comment form (AI work complete 2026-05-22; awaiting USER phone smoke).** Implements BRD §4.2, Architecture §5.1 + §6 + §7.1 + §7.2.
+**Phase 2 — Comment form (closed-out 2026-05-22 — phone smoke passed).** Implements BRD §4.2, Architecture §5.1 + §6 + §7.1 + §7.2.
 
 - Models + migration `0005_stores_and_comments` create `stores`, `user_store_map`, `comments` tables (FK on `store_id`, composite index on `(store_id, submission_date, shift)` for the eventual read APIs).
 - `app/domain/shift.py` — `derive_shift_and_date(now_utc)` in `Asia/Bangkok` covering morning (05:00–15:00), afternoon (15:00–next-day-03:00), and the afternoon-spillover edge case (00:00–02:59 → previous Bangkok calendar day).

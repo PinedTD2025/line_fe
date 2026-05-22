@@ -151,7 +151,7 @@ Days are working days, sequential. Some prep work for the next phase can overlap
 - LINE in-app browser quirks on Android (file picker, viewport). Comment form is simple enough to surface most of them early — that's the point.
 - Confirm timezone behavior on actual devices (some Android builds report odd locale).
 
-**Status (AI work complete 2026-05-22; awaiting USER phone smoke):** 60 backend + 8 frontend tests green; local `curl` smoke confirms `/me` → 200 with resolved store/shift/date and `/comments` → 201 with row persisted (`line_user_id`, `store_id=1 ST001`, `submission_date=2026-05-22`, `shift=morning`, `shift_overridden=False`).
+**Status (closed-out 2026-05-22 — phone smoke passed):** 60 backend + 8 frontend tests green; local `curl` smoke confirms `/me` → 200 with resolved store/shift/date and `/comments` → 201 with row persisted (`line_user_id`, `store_id=1 ST001`, `submission_date=2026-05-22`, `shift=morning`, `shift_overridden=False`).
 
 **Phase 2 retro (lessons for Phase 3):**
 - **Domain logic separated from routers.** `app/domain/shift.py` and `app/domain/store_resolver.py` are pure functions with their own unit tests. Phase 3's `session_rules.py` (count vs. minimum check) should follow the same pattern.
