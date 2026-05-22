@@ -201,18 +201,113 @@ Browser                     Backend
 
 ### 4.3 Acknowledgement flow
 
+LINE Flex Message actions cannot `POST` directly — they only support `uri` and `postback`. v1 therefore ships **two** flows that both land in the same `acknowledgements` table (BRD §4.3). Pick whichever fits the sender's situation; integration patterns are documented in [`docs/integrations/v1/FLEX_MESSAGE_ACK.md`](../../integrations/v1/FLEX_MESSAGE_ACK.md).
+
+#### 4.3.a Server-to-server flow (Pattern B — Flex `postback` action → bot webhook)
+
+Use when the sender has a bot processing LINE webhook events.
+
 ```
-External system                Backend
+External bot/handler            Backend
        │                          │
        │ POST /acknowledgements   │
        │   X-API-Key: ...         │
        │   {line_user_id, ...}    │
        ├─────────────────────────►│
        │                          │ verify API key
-       │                          │ (optional) idempotency check
+       │                          │ idempotency check
        │                          │ insert ack row
        │◄── 201 {ack_id} ─────────┤
 ```
+
+Single round-trip, simplest contract. `api_key_id` populated; identity provided by the caller.
+
+#### 4.3.b LIFF-authenticated flow (Pattern A — Flex `uri` action → LIFF page)
+
+Use when the Flex Message only has a `uri` action (no bot/webhook). Multi-hop on purpose, because LINE Flex `uri` can't carry credentials and can't `POST`.
+
+```
+Phone (LINE app)        LINE platform      ngrok tunnel        Vite/SPA           AckPage (JS)        Backend (FastAPI)     LINE OAuth API
+       │                      │                  │                  │                   │                    │                       │
+  ① TAP Flex button           │                  │                  │                   │                    │                       │
+       │  uri=https://liff.line.me/<LIFF_ID>/ack?storeId=ST001&buttonId=…              │                    │                       │
+       ├─────────────────────►│                  │                  │                   │                    │                       │
+       │                      │                  │                  │                   │                    │                       │
+       │                  ② LINE resolves LIFF_ID → configured Endpoint URL            │                    │                       │
+       │                      │  (stashes path+query in `liff.state` query param)      │                    │                       │
+       │                      │                  │                  │                   │                    │                       │
+       │  ③ Redirect: GET https://<ngrok>/?liff.state=%2Fack%3FstoreId%3DST001%26…     │                    │                       │
+       │◄──── 302 ────────────┤                  │                  │                   │                    │                       │
+       │                      │                  │                  │                   │                    │                       │
+       │  ④ GET /?liff.state=…                   │                  │                   │                    │                       │
+       ├─────────────────────────────────────────►│                 │                   │                    │                       │
+       │                      │                  │ pass through     │                   │                    │                       │
+       │                      │                  ├─────────────────►│                   │                    │                       │
+       │                      │                  │                  │ Vite serves       │                    │                       │
+       │                      │                  │                  │ index.html + JS   │                    │                       │
+       │                      │                  │◄─────────────────┤                   │                    │                       │
+       │◄── 200 (HTML, JS bundle) ───────────────┤                  │                   │                    │                       │
+       │                      │                  │                  │                   │                    │                       │
+  ⑤ React mounts → BrowserRouter → LIFFBootstrap.useEffect()        │                   │                    │                       │
+       │                      │                  │                  │                   │                    │                       │
+       │  ⑥ liff.init({liffId})                  │                  │                   │                    │                       │
+       │     (LIFF SDK calls LINE infra to bootstrap; reads `liff.state`               │                    │                       │
+       │      and history.replaceState to '/ack?storeId=ST001&…')   │                   │                    │                       │
+       │                      │                  │                  │                   │                    │                       │
+  ⑦ LIFFBootstrap reads window.location & React-Router-navigates to '/ack?…'           │                    │                       │
+       │  → AckPage mounts                       │                  │                   │                    │                       │
+       │                      │                  │                  │                   │                    │                       │
+  ⑧ AckPage.useEffect (useRef-guarded, fires once):                 │                   │                    │                       │
+       │  - liff.getIDToken()  → JWT signed by channel <LIFF_CHANNEL_ID>                │                    │                       │
+       │  - liff.getContext()  → {type:'group'|'room'|'utou', groupId/roomId/utouId}    │                    │                       │
+       │  - URL params         → storeId, buttonId, optional devUserId                  │                    │                       │
+       │                      │                  │                  │                   │                    │                       │
+       │  ⑨ POST /api/v1/acknowledgements/liff (via ngrok → Vite proxy → uvicorn)      │                    │                       │
+       │     Authorization: Bearer <id_token>    │                  │                   │                    │                       │
+       │     {button_id, client_timestamp, context:{store_id, chat_type, chat_id}}      │                    │                       │
+       │                      │                  │                  │                   ├───────────────────►│                       │
+       │                      │                  │                  │                   │                    │                       │
+       │                      │                  │                  │                   │            ⑩ HybridLIFFVerifier.verify():  │
+       │                      │                  │                  │                   │               POST /oauth2/v2.1/verify     │
+       │                      │                  │                  │                   │               body: id_token + client_id   │
+       │                      │                  │                  │                   ├───────────────────────────────────────────►│
+       │                      │                  │                  │                   │                                            │
+       │                      │                  │                  │                   │  ⑪ 200 OK {iss, sub, aud, exp, iat}        │
+       │                      │                  │                  │                   │◄───────────────────────────────────────────┤
+       │                      │                  │                  │                   │                                            │
+       │                      │                  │                  │                   │  ⑫ aud == LIFF_CHANNEL_ID? sub → line_user_id
+       │                      │                  │                  │                   │     idempotency check on
+       │                      │                  │                  │                   │     (line_user_id, button_id, client_ts)
+       │                      │                  │                  │                   │     INSERT acknowledgements row (api_key_id=NULL)
+       │                      │                  │                  │                   │                    │                       │
+       │                      │                  │                  │                   │◄─── 201 {ack_id} ──┤                       │
+       │                      │                  │                  │                   │                    │                       │
+  ⑬ AckPage renders "Acknowledged #N"            │                  │                   │                    │                       │
+       │  (after a short delay calls liff.closeWindow() so the user returns to chat)    │                    │                       │
+```
+
+**Per-hop notes (matched to numbers above):**
+
+| # | Hop | What happens | Failure mode if misconfigured |
+|---|---|---|---|
+| ① | User → LINE app | Flex `uri` action with `liff.line.me/<LIFF_ID>/ack?...` | LIFF_ID typo → LINE shows "LIFF app not found" |
+| ② | LINE platform | Resolves `LIFF_ID` to the configured **Endpoint URL** | Wrong Endpoint URL → "Unable to load feature client" |
+| ③–④ | LINE → ngrok → Vite | `liff.state` query param carries the original path+query | If Endpoint URL has a path component (e.g. `/upload`), path appends incorrectly |
+| ⑤ | React mount | `BrowserRouter` parses URL = `/` → falls through to `*` route unless intercepted | **`LIFFBootstrap` is essential** — without it the user sees the catch-all nav |
+| ⑥ | LIFF SDK init | SDK calls LINE infrastructure to bootstrap, restores `liff.state` via `history.replaceState` | Endpoint URL mismatch → SDK throws "unable to load feature client"; missing `openid` scope → `getIDToken()` returns `null` |
+| ⑦ | Bootstrap navigation | React Router 6 doesn't observe native `history.replaceState`, so `LIFFBootstrap` calls `navigate(target, {replace: true})` explicitly | Without this step, URL bar shows `/ack?…` but app still rendering the catch-all |
+| ⑧ | AckPage one-shot effect | `useRef` guard prevents `StrictMode`/HMR from double-firing the POST | Without the guard, 2 rows land because each invocation generates a fresh `client_timestamp` |
+| ⑨ | POST through tunnel | Vite proxies `/api/*` → uvicorn `:8273` | CORS / proxy missing → request never reaches backend |
+| ⑩–⑪ | Backend → LINE verify | `client_id` must equal the channel-id prefix of the token's `aud` claim | Mismatch → LINE returns 400, backend returns 401 |
+| ⑫ | DB insert | Unique constraint dedupes replays of the same `(user, button, client_ts)` | SQLite default `journal_mode=delete` + zero `busy_timeout` causes lock errors under concurrent readers — mitigated by WAL pragma (Architecture §3.3) |
+| ⑬ | Render + close | `liff.closeWindow()` only succeeds when `liff.isInClient()` is true | Outside LINE WebView the page stays open — acceptable for dev |
+
+**Hop count:** 5 network round-trips (① flex tap, ④ HTML, ⑥ LIFF bootstrap call, ⑨ ack POST, ⑩ LINE verify) for a single button press. Most are cached after the first session.
+
+**Why not collapse this?** The hops fall out of three constraints we can't change:
+- LINE Flex actions are GET-only (forces the LIFF redirect).
+- LIFF tokens must be issued by LINE (forces hop ⑥).
+- Backend can't trust a client-asserted `line_user_id` (forces hop ⑩).
 
 ---
 

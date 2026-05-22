@@ -13,6 +13,9 @@ Each entry must:
 
 ## [Unreleased]
 
+### Docs
+- **Expand Architecture §4.3** with a full per-hop sequence diagram for the LIFF-authenticated acknowledgement flow. Documents all 5 network round-trips (tap → LINE platform → ngrok → Vite/SPA → LIFFBootstrap → LIFF SDK init → React Router navigate → AckPage useEffect → POST → LINE `/oauth2/v2.1/verify` → DB insert → response → `liff.closeWindow()`), and pairs each hop with a "failure mode if misconfigured" row so the table doubles as a debugging guide. Also retains the simpler §4.3.a server-to-server diagram. Closes the documentation gap exposed during Phase 1.5 smoke (channel-id mismatch, missing `openid` scope, stale Endpoint URL, `liff.state` not restored, SQLite lock).
+
 ### Added
 
 **Phase 1 close-out (incl. Phase 1.5) — 2026-05-22.** Real-LINE-phone smoke verified end-to-end: tap the Flex Message → LIFF endpoint URL `https://staining-polymer-police.ngrok-free.dev` → LIFFBootstrap restores `liff.state` → AckPage mounts at `/ack?storeId=…&buttonId=…` → real LIFF ID token verified against LINE → ack row written with real `line_user_id`, `api_key_id=NULL`, `context.{store_id,chat_type,chat_id}` populated. **Exactly one** row per tap (StrictMode guard verified working). 30 backend + 5 frontend tests green. `PHASE_1_TASKS.md` Block 6.8/6.9 + 5.1/5.3/5.4/5.5 all `DONE`; Block 5.2 (handover of `FLEX_MESSAGE_ACK.md` to the Flex Message team) marked TODO but non-gating. Phase 1 retro added to `DEVELOPMENT_PLAN.md`. Clear to start Phase 2 (comment form).
